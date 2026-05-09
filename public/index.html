@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Load Balancer Dashboard</title>
+
+    <style>
+
+        *{
+            margin:0;
+            padding:0;
+            box-sizing:border-box;
+        }
+
+        body{
+            font-family: Arial, sans-serif;
+            background:#f5f7fb;
+            padding:20px;
+            color:#222;
+        }
+
+        h1{
+            margin-bottom:20px;
+            color:#1e3a8a;
+        }
+
+        .stats{
+            display:grid;
+            grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+            gap:15px;
+            margin-bottom:20px;
+        }
+
+        .card{
+            background:white;
+            border-radius:8px;
+            padding:18px;
+            box-shadow:0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        .card h3{
+            font-size:15px;
+            margin-bottom:12px;
+            color:#555;
+        }
+
+        .value{
+            font-size:30px;
+            font-weight:bold;
+            color:#2563eb;
+        }
+
+        .grid{
+            display:grid;
+            grid-template-columns:1fr 1fr;
+            gap:20px;
+            margin-bottom:20px;
+        }
+
+        @media(max-width:768px){
+            .grid{
+                grid-template-columns:1fr;
+            }
+        }
+
+        .node-row{
+            margin-bottom:14px;
+        }
+
+        .node-info{
+            display:flex;
+            justify-content:space-between;
+            margin-bottom:5px;
+            font-size:14px;
+        }
+
+        .bar{
+            width:100%;
+            height:10px;
+            background:#dbeafe;
+            border-radius:5px;
+            overflow:hidden;
+        }
+
+        .bar-fill{
+            height:100%;
+            background:#2563eb;
+        }
+
+        input,
+        select{
+            padding:8px 10px;
+            border:1px solid #ccc;
+            border-radius:5px;
+            outline:none;
+        }
+
+        input:focus,
+        select:focus{
+            border-color:#2563eb;
+        }
+
+        button{
+            border:none;
+            background:#2563eb;
+            color:white;
+            padding:9px 14px;
+            border-radius:5px;
+            cursor:pointer;
+            transition:0.2s;
+        }
+
+        button:hover{
+            background:#1d4ed8;
+        }
+
+        .danger{
+            background:#dc2626;
+        }
+
+        .danger:hover{
+            background:#b91c1c;
+        }
+
+        .success{
+            background:#16a34a;
+        }
+
+        .success:hover{
+            background:#15803d;
+        }
+
+        .input-row{
+            display:flex;
+            gap:10px;
+            flex-wrap:wrap;
+            margin-bottom:10px;
+        }
+
+        .result{
+            background:#eff6ff;
+            padding:12px;
+            border-radius:5px;
+            margin-top:10px;
+            font-size:14px;
+            border-left:4px solid #2563eb;
+        }
+
+        .controls-row{
+            display:flex;
+            gap:10px;
+            align-items:center;
+            margin-bottom:12px;
+            flex-wrap:wrap;
+        }
+
+        .healthy{
+            color:green;
+            font-weight:bold;
+        }
+
+        .down{
+            color:red;
+            font-weight:bold;
+        }
+
+        .warning{
+            margin-top:10px;
+            font-size:14px;
+            color:#dc2626;
+            font-weight:500;
+        }
+
+        table{
+            width:100%;
+            border-collapse:collapse;
+            margin-top:10px;
+        }
+
+        table th{
+            background:#2563eb;
+            color:white;
+            padding:10px;
+            text-align:left;
+            font-size:14px;
+        }
+
+        table td{
+            padding:10px;
+            border-bottom:1px solid #ddd;
+            font-size:14px;
+        }
+
+        table tr:nth-child(even){
+            background:#f9fafb;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <h1>Load Balancer - Consistent Hashing</h1>
+
+
+    <div class="stats">
+
+        <div class="card">
+            <h3>Total Requests</h3>
+            <div class="value" id="stat-total">0</div>
+        </div>
+
+        <div class="card">
+            <h3>Total Nodes</h3>
+            <div class="value" id="stat-nodes">0</div>
+        </div>
+
+        <div class="card">
+            <h3>Healthy Nodes</h3>
+            <div class="value" id="stat-healthy">0</div>
+        </div>
+
+    </div>
+
+    <div class="grid">
+
+        <!-- Distribution -->
+
+        <div class="card">
+
+            <h3>Node Distribution</h3>
+
+            <div id="node-distribution"></div>
+
+        </div>
+
+        <!-- Route -->
+
+        <div class="card">
+
+            <h3>Route IP</h3>
+
+            <div class="input-row">
+
+                <input type="text"
+                       id="ip-input"
+                       placeholder="Enter IP address">
+
+                <button onclick="routeIP()">
+                    Route
+                </button>
+
+                <button onclick="routeRandom()">
+                    Random
+                </button>
+
+            </div>
+
+            <div class="result" id="route-result">
+                Enter an IP and click Route
+            </div>
+
+        </div>
+
+        <!-- Simulate -->
+
+        <div class="card">
+
+            <h3>Simulate Traffic</h3>
+
+            <div class="input-row">
+
+                <input type="number"
+                       id="sim-count"
+                       value="10">
+
+                <button onclick="simulateTraffic()">
+                    Simulate
+                </button>
+
+            </div>
+
+        </div>
+
+        <!-- Controls -->
+
+        <div class="card">
+
+            <h3>Node Controls</h3>
+
+            <div id="node-controls"></div>
+
+            <hr style="margin:15px 0;">
+
+            <div class="input-row">
+
+                <input type="text"
+                       id="new-node-id"
+                       placeholder="Node ID">
+
+                <input type="number"
+                       id="new-node-weight"
+                       value="1"
+                       placeholder="Weight">
+
+                <button class="success"
+                        onclick="addNode()">
+
+                    Add Node
+
+                </button>
+
+            </div>
+
+            <!-- Warning Message -->
+
+            <div class="warning" id="warning-msg"></div>
+
+        </div>
+
+    </div>
+
+    <!-- Logs -->
+
+    <div class="card">
+
+        <h3>Recent Logs</h3>
+
+        <table>
+
+            <thead>
+
+                <tr>
+                    <th>Time</th>
+                    <th>IP Address</th>
+                    <th>Node</th>
+                    <th>Status</th>
+                </tr>
+
+            </thead>
+
+            <tbody id="log-body"></tbody>
+
+        </table>
+
+    </div>
+
+    <script>
+
+        async function fetchMetrics(){
+
+            const [metrics,nodes] = await Promise.all([
+
+                fetch('/metrics').then(res => res.json()),
+                fetch('/nodes').then(res => res.json())
+
+            ]);
+
+            document.getElementById('stat-total').innerText =
+                metrics.totalRequests;
+
+            document.getElementById('stat-nodes').innerText =
+                nodes.length;
+
+            document.getElementById('stat-healthy').innerText =
+                metrics.healthyNodes.length;
+
+            //Distribution
+
+            const total =
+                Object.values(metrics.nodeCounts)
+                .reduce((a,b) => a+b,0) || 1;
+
+            let distributionHTML = '';
+
+            nodes.forEach(node => {
+
+                const count =
+                    metrics.nodeCounts[node.id] || 0;
+
+                const percent =
+                    Math.round((count/total)*100);
+
+                distributionHTML += `
+
+                    <div class="node-row">
+
+                        <div class="node-info">
+
+                            <span>${node.id}</span>
+
+                            <span>${count}</span>
+
+                        </div>
+
+                        <div class="bar">
+
+                            <div class="bar-fill"
+                                 style="width:${percent}%">
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                `;
+
+            });
+
+            document.getElementById('node-distribution')
+                .innerHTML = distributionHTML;
+
+            //Controls
+
+            let controlsHTML = '';
+
+            nodes.forEach(node => {
+
+                controlsHTML += `
+
+                    <div class="controls-row">
+
+                        <span>${node.id}</span>
+
+                        <span class="
+                            ${node.healthy ? 'healthy' : 'down'}
+                        ">
+
+                            ${node.healthy ? 'Healthy' : 'Down'}
+
+                        </span>
+
+                        <select onchange="
+                            setWeight('${node.id}',this.value)
+                        ">
+
+                            ${[1,2,3,4,5,6,7,8,9,10].map(weight => `
+
+                                <option value="${weight}"
+                                ${node.weight === weight ? 'selected' : ''}>
+
+                                    ${weight}
+
+                                </option>
+
+                            `).join('')}
+
+                        </select>
+
+                        <button onclick="
+                            toggleHealth(
+                                '${node.id}',
+                                ${!node.healthy}
+                            )
+                        ">
+
+                            ${node.healthy ? 'Down' : 'Up'}
+
+                        </button>
+
+                        <button class="danger"
+                                onclick="deleteNode('${node.id}')">
+
+                            Delete
+
+                        </button>
+
+                    </div>
+
+                `;
+
+            });
+
+            document.getElementById('node-controls')
+                .innerHTML = controlsHTML;
+
+            //Logs
+            let logsHTML = '';
+
+            metrics.recentLog.forEach(log => {
+
+                logsHTML += `
+
+                    <tr>
+
+                        <td>${log.timestamp}</td>
+
+                        <td>${log.ip}</td>
+
+                        <td>${log.node}</td>
+
+                        <td>
+                            ${log.rateLimited
+                                ? 'Blocked'
+                                : 'Routed'}
+                        </td>
+
+                    </tr>
+
+                `;
+
+            });
+
+            document.getElementById('log-body')
+                .innerHTML = logsHTML;
+
+        }
+
+        async function routeIP(){
+
+            const ip =
+                document.getElementById('ip-input')
+                .value
+                .trim();
+
+            const url =
+                ip
+                ? `/route?ip=${encodeURIComponent(ip)}`
+                : '/route';
+
+            const res =
+                await fetch(url);
+
+            const data =
+                await res.json();
+
+            const result =
+                document.getElementById('route-result');
+
+            if(data.blocked){
+
+                result.innerHTML =
+                    `IP ${data.ip} is rate limited`;
+
+            }
+
+            else{
+
+                result.innerHTML =
+                    `${data.ip} routed to ${data.node}`;
+
+            }
+
+            fetchMetrics();
+
+        }
+
+        function routeRandom(){
+
+            document.getElementById('ip-input').value = '';
+
+            routeIP();
+
+        }
+
+        async function simulateTraffic(){
+
+            const count =
+                parseInt(
+                    document.getElementById('sim-count').value
+                );
+
+            await fetch('/simulate',{
+
+                method:'POST',
+
+                headers:{
+                    'Content-Type':'application/json'
+                },
+
+                body:JSON.stringify({count})
+
+            });
+
+            fetchMetrics();
+
+        }
+
+        async function toggleHealth(nodeId,healthy){
+
+            await fetch(`/nodes/${nodeId}/health`,{
+
+                method:'PATCH',
+
+                headers:{
+                    'Content-Type':'application/json'
+                },
+
+                body:JSON.stringify({healthy})
+
+            });
+
+            fetchMetrics();
+
+        }
+
+        async function setWeight(nodeId,weight){
+
+            await fetch(`/nodes/${nodeId}/weight`,{
+
+                method:'PATCH',
+
+                headers:{
+                    'Content-Type':'application/json'
+                },
+
+                body:JSON.stringify({
+                    weight:parseInt(weight)
+                })
+
+            });
+
+            fetchMetrics();
+
+        }
+
+        async function deleteNode(nodeId){
+
+            await fetch(`/nodes/${nodeId}`,{
+                method:'DELETE'
+            });
+
+            fetchMetrics();
+
+        }
+
+        async function addNode(){
+
+            const id =
+                document.getElementById('new-node-id')
+                .value
+                .trim();
+
+            const weight =
+                parseInt(
+                    document.getElementById('new-node-weight')
+                    .value
+                );
+
+            const warning =
+                document.getElementById('warning-msg');
+
+            warning.innerHTML = '';
+
+            const res = await fetch('/nodes',{
+
+                method:'POST',
+
+                headers:{
+                    'Content-Type':'application/json'
+                },
+
+                body:JSON.stringify({
+                    id,
+                    weight
+                })
+
+            });
+
+            const data = await res.json();
+
+            if(!res.ok){
+
+                warning.innerHTML =
+                    data.error || 'Failed to add node';
+
+                return;
+            }
+
+            document.getElementById('new-node-id').value = '';
+
+            document.getElementById('new-node-weight').value = 1;
+
+            fetchMetrics();
+
+        }
+
+        fetchMetrics();
+
+        setInterval(fetchMetrics,3000);
+
+    </script>
+
+</body>
+</html>
